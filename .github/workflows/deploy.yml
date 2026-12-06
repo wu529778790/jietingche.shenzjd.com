@@ -27,7 +27,7 @@ name: Build & Deploy
 #   DOCKERHUB_TOKEN      账号密码或 access token
 #   DEPLOY_HOST          服务器地址
 #   DEPLOY_USER          SSH 用户
-#   DEPLOY_PASSWORD      SSH 密码
+#   DEPLOY_SSH_KEY       SSH 私钥（ed25519，全文）
 #   DEPLOY_PORT          SSH 端口，可选（默认 22）
 #   DEPLOY_SITE_DIR      站点目录，可选
 #   APP_PORT             对外端口，可选
@@ -120,7 +120,7 @@ jobs:
     steps:
       - name: 检查必需 secret
         run: |
-          for name in DOCKERHUB_USERNAME DEPLOY_HOST DEPLOY_USER DEPLOY_PASSWORD TURSO_DATABASE_URL TURSO_AUTH_TOKEN; do
+          for name in DOCKERHUB_USERNAME DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY TURSO_DATABASE_URL TURSO_AUTH_TOKEN; do
             eval "value=\${$name}"
             if [ -z "$value" ]; then
               echo "::error::缺少 secret $name"
@@ -132,7 +132,7 @@ jobs:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
 
@@ -145,7 +145,7 @@ jobs:
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
-          password: ${{ secrets.DEPLOY_PASSWORD }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.DEPLOY_PORT || 22 }}
           envs: DEPLOY_SITE_DIR,APP_PORT,REFRESH_ENV
           command_timeout: 30m
