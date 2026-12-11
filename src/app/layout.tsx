@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import type { ReactNode } from "react";
 import PwaRegister from "@/components/PwaRegister";
 import { OG_IMAGE, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/seo";
@@ -73,6 +74,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="flex min-h-full flex-col">
         <main className="mx-auto w-full max-w-3xl flex-1 px-3 py-4">{children}</main>
         <PwaRegister />
+        {/* 自建 Umami 统计（analytics.shenzjd.com） */}
+        <Script
+          src="https://analytics.shenzjd.com/script.js"
+          data-website-id="768b676b-eecd-4b40-86f6-6567fa0d4b2e"
+          data-domains="jietingche.shenzjd.com"
+        />
       </body>
     </html>
   );
