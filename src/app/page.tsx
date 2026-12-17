@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import HomeSearch from "@/components/HomeSearch";
 import HomeLinks from "@/components/seo/HomeLinks";
+import { siteJsonLd } from "@/lib/seo";
 
 /**
  * 首页 = 客户端搜索交互（HomeSearch）+ 服务端渲染的站内入口（HomeLinks）。
@@ -18,6 +19,12 @@ import HomeLinks from "@/components/seo/HomeLinks";
 export default function HomePage() {
   return (
     <div className="space-y-3">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(siteJsonLd()).replace(/</g, "\\u003c"),
+        }}
+      />
       <HomeSearch />
       <Suspense fallback={null}>
         <HomeLinks />

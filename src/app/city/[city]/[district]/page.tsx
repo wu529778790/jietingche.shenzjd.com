@@ -12,7 +12,9 @@ import {
   breadcrumbJsonLd,
   cityPath,
   cityShort,
+  dateText,
   districtPath,
+  faqJsonLd,
   LANDING_CACHE_LIFE,
   LANDING_PAGE_SIZE,
   monthlyText,
@@ -78,10 +80,51 @@ export default async function DistrictPage({ params }: PageProps) {
 
   const short = cityShort(data.city);
   const area = `${short}${data.district}`;
+  const updated = dateText(data.updatedAt);
+  const lowestText = data.minMonthly > 0 ? monthlyText(data.minMonthly) : "";
+  const daily =
+    data.minMonthly > 0
+      ? ((data.minMonthly / 100) / 30).toFixed(1).replace(/\.0$/, "")
+      : "";
+  const cheapestParks = data.parks.slice(0, 3);
+  const parkBrief = cheapestParks
+    .map(
+      (item) =>
+        `${item.name}${item.minMonthly > 0 ? `（月均 ${monthlyText(item.minMonthly)}）` : ""}`,
+    )
+    .join("、");
   const crumbs = [
     { name: SITE_NAME, path: "/" },
     { name: `${short}停车月卡`, path: cityPath(data.city) },
     { name: data.district, path: districtPath(data.city, data.district) },
+  ];
+
+  // 区域页 FAQ 用区内真实车场/价格生成，避免所有区域共用同一段话
+  const faq = [
+    {
+      q: `${area}停车月卡多少钱？`,
+      a: lowestText
+        ? `当前${area}有 ${data.parkCount} 个车场、${data.packageCount} 个在售套餐，最低 ${lowestText}/月。${
+            cheapestParks[0] ? `其中 ${cheapestParks[0].name} 最低（${lowestText}/月）。` : ""
+          }价格会随官方调整，以下单页为准。`
+        : `当前${area}暂无在售停车套餐，可以先看${short}其他区域。`,
+    },
+    {
+      q: `${area}哪些车场能办月卡？`,
+      a: parkBrief
+        ? `按折合月价从低到高，前几个是${parkBrief}；共 ${data.parkCount} 个车场，完整列表见本页「${area}可办月卡的车场」。`
+        : `共 ${data.parkCount} 个车场，完整列表见本页。`,
+    },
+    {
+      q: "月卡和临停哪个更划算？",
+      a: daily
+        ? `按${area}当前最低 ${lowestText}/月算，折合每天约 ${daily} 元；每天停车且临停单次高于这个价时，月卡更省。`
+        : "每天都停、单次临停超过 10 元的话，月卡基本更省；一周只停一两次，按次付费更合适。",
+    },
+    {
+      q: `在${area}怎么办理月卡？`,
+      a: "选好套餐后用微信扫描页面二维码，进入捷停车官方小程序付款办理，本站不代收费用；详细步骤见办理指南。",
+    },
   ];
 
   return (
@@ -92,6 +135,7 @@ export default async function DistrictPage({ params }: PageProps) {
           __html: JSON.stringify([
             breadcrumbJsonLd(crumbs),
             parksJsonLd(data.parks.slice(0, 10), data.city),
+            faqJsonLd(faq, { dateModified: updated || undefined }),
           ]).replace(/</g, "\\u003c"),
         }}
       />
@@ -107,7 +151,7 @@ export default async function DistrictPage({ params }: PageProps) {
           列表按折合月价从低到高排，夜间和全天套餐分开标注，扫码即可办理。
         </p>
         <p className="mt-2 text-[11px] leading-relaxed text-muted">
-          价格来自捷停车官方选品池，会随官方调整；本站不代收费用，付款在官方页面完成。
+          价格来自捷停车官方选品池{updated ? `，更新于 ${updated}` : ""}，会随官方调整；本站不代收费用，付款在官方页面完成。
         </p>
       </header>
 
@@ -132,6 +176,20 @@ export default async function DistrictPage({ params }: PageProps) {
         </ul>
       </section>
 
+      <section className="card p-4" aria-labelledby="faq-title">
+        <h2 id="faq-title" className="text-sm font-semibold">
+          常见问题
+        </h2>
+        <dl className="mt-2 space-y-2.5 text-xs leading-relaxed">
+          {faq.map((item) => (
+            <div key={item.q}>
+              <dt className="font-medium">{item.q}</dt>
+              <dd className="mt-0.5 text-muted">{item.a}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
       {data.districts.length ? (
         <section className="card p-4" aria-labelledby="siblings-title">
           <h2 id="siblings-title" className="text-sm font-semibold">
@@ -152,6 +210,14 @@ export default async function DistrictPage({ params }: PageProps) {
       <div className="pb-2 text-center text-[11px] text-muted">
         <Link href={cityPath(data.city)} className="hover:text-brand">
           看{short}全部车场
+        </Link>
+        <span className="mx-1.5">·</span>
+        <Link href="/guide" className="hover:text-brand">
+          办理指南
+        </Link>
+        <span className="mx-1.5">·</span>
+        <Link href="/about" className="hover:text-brand">
+          关于泊月
         </Link>
         <span className="mx-1.5">·</span>
         <Link href="/" className="hover:text-brand">

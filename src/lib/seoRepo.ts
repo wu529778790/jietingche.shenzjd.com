@@ -107,6 +107,8 @@ export interface CitySeo {
   packageCount: number;
   minMonthly: number;
   districts: DistrictStat[];
+  /** 该范围内车场最近更新时间，页面标注「数据更新于」用 */
+  updatedAt: number;
 }
 
 function toParkSummary(row: Row): ParkSummary {
@@ -200,7 +202,8 @@ export async function getCitySeo(city: string): Promise<CitySeo> {
       args: [city],
     }),
     db.execute({
-      sql: `SELECT COUNT(DISTINCT c.id) AS park_count, COUNT(k.id) AS package_count, ${MIN_MONTHLY} AS min_monthly
+      sql: `SELECT COUNT(DISTINCT c.id) AS park_count, COUNT(k.id) AS package_count, ${MIN_MONTHLY} AS min_monthly,
+                   MAX(c.updated_at) AS updated_at
             FROM car_parks c JOIN packages k ON k.park_id = c.id
             WHERE c.city = ? AND ${ACTIVE_PACKAGE}`,
       args: [city],
@@ -213,6 +216,7 @@ export async function getCitySeo(city: string): Promise<CitySeo> {
     packageCount: num(total?.package_count),
     minMonthly: num(total?.min_monthly),
     districts: mergeDistricts(districts.rows, city),
+    updatedAt: num(total?.updated_at),
   };
 }
 
@@ -224,7 +228,8 @@ export async function getDistrictSeo(
   await ensureSchema();
   const [totals, siblings] = await Promise.all([
     db.execute({
-      sql: `SELECT COUNT(DISTINCT c.id) AS park_count, COUNT(k.id) AS package_count, ${MIN_MONTHLY} AS min_monthly
+      sql: `SELECT COUNT(DISTINCT c.id) AS park_count, COUNT(k.id) AS package_count, ${MIN_MONTHLY} AS min_monthly,
+                   MAX(c.updated_at) AS updated_at
             FROM car_parks c JOIN packages k ON k.park_id = c.id
             WHERE c.city = ? AND ${DISTRICT_MATCH} AND ${ACTIVE_PACKAGE}`,
       args: [city, district, district],
@@ -246,6 +251,7 @@ export async function getDistrictSeo(
     packageCount: num(total?.package_count),
     minMonthly: num(total?.min_monthly),
     districts: mergeDistricts(siblings.rows, city),
+    updatedAt: num(total?.updated_at),
   };
 }
 
@@ -387,6 +393,13 @@ export async function listNearbyParks(input: NearbyParksInput): Promise<ParkSumm
     args: [city, excludeId, district, limit],
   });
   return res.rows.map(toParkSummary);
+}
+
+/** 全站数据最近同步时间（车场 updated_at 最大值），页面与 llms.txt 标注「数据更新于」用 */
+export async function getLatestUpdatedAt(): Promise<number> {
+  await ensureSchema();
+  const res = await db.execute("SELECT MAX(updated_at) AS updated_at FROM car_parks");
+  return num(res.rows[0]?.updated_at);
 }
 
 /** 城市聚合（首页入口、sitemap 用），按车场数从多到少 */

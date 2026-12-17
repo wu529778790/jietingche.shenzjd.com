@@ -19,6 +19,7 @@ import {
   breadcrumbJsonLd,
   cityPath,
   cityShort,
+  dateText,
   districtPath,
   faqJsonLd,
   LANDING_CACHE_LIFE,
@@ -137,6 +138,8 @@ export default async function ParkPage({ params }: PageProps) {
   const cheapest = packages[0];
   const area = `${cityShort(park.city)}${park.district}`;
   const priceNote = pricePositionNote(area, lowest, benchmark);
+  const updated = dateText(park.updatedAt);
+  const lowestText = lowest ? monthlyText(lowest) : "";
   const qr = cheapest
     ? packageQrDataUrl(park.parkCode, cheapest.sourcePackageId, shareCode)
     : "";
@@ -175,26 +178,62 @@ export default async function ParkPage({ params }: PageProps) {
     })),
   };
 
+  const packageBrief = packages.map((pkg) => {
+    const label = [pkg.typeLabel || pkg.name, pkg.period, pkg.durationLabel]
+      .filter(Boolean)
+      .join(" ");
+    const monthly =
+      pkg.durationDays >= 60
+        ? `（折合 ${monthlyText(monthlyPrice(pkg.price, pkg.durationDays))}/月）`
+        : "";
+    return `${label} ¥${yuan(pkg.price)}${monthly}`;
+  });
+  const ruleLines = packages
+    .filter((pkg) => pkg.ruleSummary)
+    .map(
+      (pkg) =>
+        `${[pkg.typeLabel || pkg.name, pkg.period].filter(Boolean).join(" ")}：${tidyRuleSummary(pkg.ruleSummary)}`,
+    );
+  const nearbyBrief = nearby
+    .slice(0, 3)
+    .map(
+      (item) =>
+        `${item.name}${item.minMonthly > 0 ? `（月均 ${monthlyText(item.minMonthly)}）` : ""}`,
+    );
+
+  // FAQ 必须按车场真实数据生成：同一套 4 条问答铺 8000 页是典型的模板薄内容
   const faq = [
     {
-      q: `${park.name}月卡多少钱？`,
+      q: `${park.name}停车月卡多少钱？`,
       a: packages.length
-        ? `当前最低 ${monthlyText(lowest)}/月，共 ${packages.length} 个套餐在售；价格会随官方调整，以下单页显示为准。`
+        ? `当前有 ${packages.length} 个在售套餐，最低折合 ${lowestText}/月：${packageBrief.slice(0, 5).join("；")}${packages.length > 5 ? " 等" : ""}。价格会随官方调整，以下单页显示为准。`
         : "该车场暂无在售套餐，可以先看同区域其他车场。",
     },
     {
-      q: "夜间套餐白天能停吗？",
-      a: "夜间套餐通常只覆盖工作日晚间到次日早晨（如 18:30-08:30）以及周末全天，白天进出可能按临停另计。要以套餐规则里写的时间段为准。",
+      q: `${park.name}月卡的停车时段是什么？`,
+      a: ruleLines.length
+        ? `${ruleLines.join("；")}。不同套餐时段不同，下单前请核对规则里的出入场时间。`
+        : "套餐时段以官方下单页为准；夜间套餐通常只覆盖工作日晚间到次日早晨及周末全天，白天进出可能按临停另计。",
     },
     {
-      q: "扫码后在哪里付款？多久生效？",
-      a: "付款和合同都在捷停车官方小程序里完成，本站不经手资金。一般支付后当天生效，个别车场需要物业审核。",
+      q: `${park.name}的月卡在同区算贵还是便宜？`,
+      a: priceNote
+        ? `${priceNote}${lowestText ? `当前最低 ${lowestText}/月。` : ""}`
+        : lowestText
+          ? `本站暂未积累足够的${area}同区样本做价格对比；当前最低 ${lowestText}/月，可参考下方附近车场的价格。`
+          : "该车场暂无在售套餐，可以先看附近其他车场。",
     },
     {
-      q: "可以退款或者换车吗？",
-      a: "退款与换车规则由车场和官方平台约定，本站无法代办；下单前建议在官方页面确认对应套餐的退改说明。",
+      q: `${park.name}在哪里？怎么办理？`,
+      a: `位于${[park.city, park.district, park.address].filter(Boolean).join(" ")}。选好套餐后用微信扫描页面二维码，在捷停车官方小程序内付款办理，本站不代收费用；一般支付后当天生效。`,
     },
   ];
+  if (nearbyBrief.length) {
+    faq.push({
+      q: `${park.name}附近还有哪些能办月卡的车场？`,
+      a: `附近还有${nearbyBrief.join("、")}等，完整列表见页面下方「附近还有这些能办月卡的车场」。`,
+    });
+  }
 
   return (
     <article className="space-y-3">
@@ -204,7 +243,7 @@ export default async function ParkPage({ params }: PageProps) {
           __html: JSON.stringify([
             breadcrumbJsonLd(crumbs),
             facilityLd,
-            faqJsonLd(faq),
+            faqJsonLd(faq, { dateModified: updated || undefined }),
           ]).replace(/</g, "\\u003c"),
         }}
       />
@@ -244,6 +283,11 @@ export default async function ParkPage({ params }: PageProps) {
         </p>
         {priceNote ? (
           <p className="mt-1.5 text-xs leading-relaxed text-brand">{priceNote}</p>
+        ) : null}
+        {updated ? (
+          <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+            数据更新于 {updated}，价格与规则以官方页面为准。
+          </p>
         ) : null}
       </header>
 
@@ -355,6 +399,15 @@ export default async function ParkPage({ params }: PageProps) {
         <p className="mt-2 text-[11px] leading-relaxed text-muted">
           如果你是{park.audience || "周边住户或上班族"}，长期在这附近停车，
           月卡通常比临停便宜一半以上；只在下班后用车的话，夜间套餐更省钱。
+        </p>
+        <p className="mt-2 text-[11px] leading-relaxed">
+          <Link href="/guide" className="text-brand hover:underline">
+            查看完整办理指南
+          </Link>
+          <span className="mx-1.5 text-muted">·</span>
+          <Link href="/about" className="text-brand hover:underline">
+            数据来源与更新说明
+          </Link>
         </p>
       </section>
 

@@ -10,6 +10,7 @@ import {
   cityPagePath,
   cityPath,
   cityShort,
+  dateText,
   districtPath,
   faqJsonLd,
   monthlyText,
@@ -41,18 +42,42 @@ export default function CityLanding({ data, parks, page, siblings }: Props) {
     ...(page > 1 ? [{ name: `第 ${page} 页`, path: cityPagePath(data.city, page) }] : []),
   ];
 
+  const updated = dateText(data.updatedAt);
+  const topDistricts = data.districts
+    .slice(0, 3)
+    .map((item) => `${item.name}（${item.parkCount} 个）`)
+    .join("、");
+  const cheapestDistrict = [...data.districts]
+    .filter((item) => item.minMonthly > 0)
+    .sort((a, b) => a.minMonthly - b.minMonthly)[0];
+  const daily =
+    data.minMonthly > 0
+      ? ((data.minMonthly / 100) / 30).toFixed(1).replace(/\.0$/, "")
+      : "";
+
+  // FAQ 用城市真实聚合数据生成，避免 130 个城市页共用同一套模板句
   const faq = [
     {
       q: `${short}停车月卡一般多少钱？`,
-      a: `本站收录的${short}套餐里，最低 ${monthlyText(data.minMonthly)}/月起；多数车场的全天月卡在 150-400 元/月，商圈和写字楼会更高，夜间套餐明显更低。`,
+      a: `本站收录的${short} ${data.parkCount} 个车场共 ${data.packageCount} 个在售套餐，最低 ${monthlyText(data.minMonthly)}/月。${
+        cheapestDistrict
+          ? `按区域看，${cheapestDistrict.name}最低，${monthlyText(cheapestDistrict.minMonthly)}/月起；`
+          : ""
+      }${topDistricts ? `车场最多的区域是${topDistricts}。` : ""}商圈和写字楼价格更高，夜间套餐通常比全天月卡低三到五成。`,
     },
     {
       q: "月卡和临停哪个更划算？",
-      a: "每天都停、单次临停超过 10 元的话，月卡基本更省；一周只停一两次，按次付费更合适。",
+      a: daily
+        ? `以${short}当前最低 ${monthlyText(data.minMonthly)}/月计算，折合每天约 ${daily} 元；如果每天停车、临停单次超过这个数，办月卡更省。一周只停一两次，按次付费更合适。`
+        : "每天都停、单次临停超过 10 元的话，月卡基本更省；一周只停一两次，按次付费更合适。",
     },
     {
       q: "怎么确认车场还有月卡名额？",
-      a: "月卡名额由车场动态控制，官方下单页会显示当前是否可售；本站只展示在售的套餐，已售罄的不会出现在列表里。",
+      a: `月卡名额由车场动态控制，官方下单页会显示当前是否可售；本站只展示${short}当前在售的套餐，已售罄的不会出现在列表里。`,
+    },
+    {
+      q: "夜间套餐和全天月卡怎么选？",
+      a: "只在下班后和周末用车，选夜间套餐更省，但要留意规则里的时间段（常见为工作日 18:00 后到次日早上）；每天白天也要停，选全天月卡。",
     },
   ];
 
@@ -64,7 +89,7 @@ export default function CityLanding({ data, parks, page, siblings }: Props) {
           __html: JSON.stringify([
             breadcrumbJsonLd(crumbs),
             parksJsonLd(parks.slice(0, 10), data.city, (page - 1) * LANDING_PAGE_SIZE + 1),
-            faqJsonLd(faq),
+            faqJsonLd(faq, { dateModified: updated || undefined }),
           ]).replace(/</g, "\\u003c"),
         }}
       />
@@ -81,7 +106,7 @@ export default function CityLanding({ data, parks, page, siblings }: Props) {
           支持夜间、白天、全天三种时段，按折合月价从低到高排，扫码即可在官方小程序办理。
         </p>
         <p className="mt-2 text-[11px] leading-relaxed text-muted">
-          数据来自捷停车官方选品池，价格和库存会随官方调整；本站不代收费用，下单与合同均在官方页面完成。
+          数据来自捷停车官方选品池{updated ? `，更新于 ${updated}` : ""}；价格和库存会随官方调整，本站不代收费用，下单与合同均在官方页面完成。
         </p>
       </header>
 
@@ -174,6 +199,14 @@ export default function CityLanding({ data, parks, page, siblings }: Props) {
       ) : null}
 
       <div className="pb-2 text-center text-[11px] text-muted">
+        <Link href="/guide" className="hover:text-brand">
+          办理指南
+        </Link>
+        <span className="mx-1.5">·</span>
+        <Link href="/about" className="hover:text-brand">
+          关于泊月
+        </Link>
+        <span className="mx-1.5">·</span>
         <Link href="/" className="hover:text-brand">
           回到首页按位置搜索
         </Link>

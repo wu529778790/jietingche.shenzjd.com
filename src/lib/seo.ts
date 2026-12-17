@@ -71,6 +71,38 @@ export function monthlyText(cent: number): string {
   return `¥${Math.round(cent / 100)}`;
 }
 
+/** 时间戳 → 北京时间 YYYY-MM-DD（页面「数据更新于」展示用） */
+export function dateText(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return "";
+  return new Date(ms + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/** 站点主体与站点本身的结构化数据：给搜索引擎和 AI 一个明确的实体 */
+export function siteJsonLd() {
+  const orgId = `${SITE_URL}/#organization`;
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "@id": orgId,
+      name: SITE_NAME,
+      url: SITE_URL,
+      logo: absoluteUrl("/apple-icon.png"),
+      description: `${SITE_NAME}：${SITE_TAGLINE}。按位置查附近停车场月卡、夜间套餐与全天套餐价格，不代收款。`,
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      inLanguage: "zh-CN",
+      description: `${SITE_NAME}：${SITE_TAGLINE}。`,
+      publisher: { "@id": orgId },
+    },
+  ];
+}
+
 /** 面包屑结构化数据；最后一级（当前页）可以没有 path */
 export function breadcrumbJsonLd(items: { name: string; path?: string }[]) {
   return {
@@ -91,10 +123,14 @@ export function breadcrumbJsonLd(items: { name: string; path?: string }[]) {
  * 页面上的 FAQ 和这里必须是同一批问答——渲染用的数据数组直接喂进来，
  * 别另写一份，否则文案改了结构化数据还是旧的，Google 会判不一致。
  */
-export function faqJsonLd(items: { q: string; a: string }[]) {
+export function faqJsonLd(
+  items: { q: string; a: string }[],
+  options: { dateModified?: string } = {},
+) {
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",
+    ...(options.dateModified ? { dateModified: options.dateModified } : {}),
     mainEntity: items.map((item) => ({
       "@type": "Question",
       name: item.q,

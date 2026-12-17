@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { listCheapestParks, listCityStats, listTopDistricts } from "@/lib/seoRepo";
-import { cityPath, cityShort, districtPath, parkPath, SITE_NAME } from "@/lib/seo";
+import {
+  getLatestUpdatedAt,
+  listCheapestParks,
+  listCityStats,
+  listTopDistricts,
+} from "@/lib/seoRepo";
+import { cityPath, cityShort, dateText, districtPath, parkPath, SITE_NAME } from "@/lib/seo";
 
 /**
  * 首页底部的站内入口（服务端渲染）。
@@ -28,6 +33,8 @@ export default async function HomeLinks() {
     listTopDistricts(12),
     listCheapestParks(10),
   ]).catch(() => [[], [], []]);
+  const latest = await getLatestUpdatedAt().catch(() => 0);
+  const updated = dateText(latest);
 
   if (!cities.length) return null;
 
@@ -92,8 +99,17 @@ export default async function HomeLinks() {
 
       <p className="px-1 pb-2 text-[11px] leading-relaxed text-muted">
         {SITE_NAME}收录了全国主要城市的停车场月卡、季卡与夜间套餐，按位置挑最近、最省的那个，扫码即可在捷停车官方小程序办理。
-        价格与规则以官方页面为准，本站不代收费用。
+        价格与规则以官方页面为准，本站不代收费用。{updated ? `数据更新于 ${updated}。` : ""}
       </p>
+
+      <div className="flex flex-wrap justify-center gap-3 pb-2 text-[11px] text-muted">
+        <Link href="/guide" className="hover:text-brand">
+          办理指南
+        </Link>
+        <Link href="/about" className="hover:text-brand">
+          关于泊月
+        </Link>
+      </div>
     </section>
   );
 }

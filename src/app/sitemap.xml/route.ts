@@ -1,4 +1,4 @@
-import { listAreaRoutes, listCityStats, listParkRoutes } from "@/lib/seoRepo";
+import { getLatestUpdatedAt, listAreaRoutes, listCityStats, listParkRoutes } from "@/lib/seoRepo";
 import { SITE_URL, absoluteUrl, cityPath, districtPath, parkPath } from "@/lib/seo";
 
 /**
@@ -61,15 +61,18 @@ export async function GET() {
   }
 
   try {
-    const [cities, areas, parks] = await Promise.all([
+    const [cities, areas, parks, latest] = await Promise.all([
       listCityStats(200),
       listAreaRoutes(),
       listParkRoutes(),
+      getLatestUpdatedAt().catch(() => 0),
     ]);
 
+    const dataLastmod = latest > 0 ? isoDate(latest) : undefined;
     const entries: Entry[] = [
-      { loc: absoluteUrl("/"), changefreq: "daily", priority: "1.0" },
-      { loc: absoluteUrl("/guide"), changefreq: "weekly", priority: "0.8" },
+      { loc: absoluteUrl("/"), lastmod: dataLastmod, changefreq: "daily", priority: "1.0" },
+      { loc: absoluteUrl("/guide"), lastmod: dataLastmod, changefreq: "weekly", priority: "0.8" },
+      { loc: absoluteUrl("/about"), lastmod: dataLastmod, changefreq: "monthly", priority: "0.5" },
       ...cities.map((city) => ({
         loc: absoluteUrl(cityPath(city.city)),
         changefreq: "weekly" as const,

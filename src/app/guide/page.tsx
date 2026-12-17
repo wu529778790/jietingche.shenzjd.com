@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
 import Link from "next/link";
 import Breadcrumb from "@/components/seo/Breadcrumb";
-import { listCityStats } from "@/lib/seoRepo";
+import { getLatestUpdatedAt, listCityStats } from "@/lib/seoRepo";
 import {
   LANDING_CACHE_LIFE,
   SITE_NAME,
@@ -10,6 +10,7 @@ import {
   breadcrumbJsonLd,
   cityPath,
   cityShort,
+  dateText,
   faqJsonLd,
 } from "@/lib/seo";
 
@@ -46,10 +47,15 @@ interface CityStatLite {
 }
 
 export default async function GuidePage() {
-  const cities: CityStatLite[] = (await listCityStats(12)).map((item) => ({
+  const [cityRows, latest] = await Promise.all([
+    listCityStats(12).catch(() => []),
+    getLatestUpdatedAt().catch(() => 0),
+  ]);
+  const cities: CityStatLite[] = cityRows.map((item) => ({
     city: item.city,
     parkCount: item.parkCount,
   }));
+  const updated = dateText(latest);
 
   const crumbs = [
     { name: SITE_NAME, path: "/" },
@@ -71,7 +77,7 @@ export default async function GuidePage() {
     },
     {
       q: "比价数据准不准？",
-      a: "数据每日更新，覆盖 130 个城市 7800+ 车场的在售套餐；页面页脚标注了数据更新日期。价格与使用规则以停车场官方页面为准，本站仅做信息展示与比价参考。",
+      a: `数据来自捷停车官方选品池${updated ? `，最近同步于 ${updated}` : ""}，覆盖 130 个城市 7800+ 车场的在售套餐。价格与使用规则以停车场官方页面为准，本站仅做信息展示与比价参考。`,
     },
   ];
 
@@ -80,7 +86,10 @@ export default async function GuidePage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify([breadcrumbJsonLd(crumbs), faqJsonLd(faq)]).replace(/</g, "\\u003c"),
+          __html: JSON.stringify([
+            breadcrumbJsonLd(crumbs),
+            faqJsonLd(faq, { dateModified: updated || undefined }),
+          ]).replace(/</g, "\\u003c"),
         }}
       />
       <Breadcrumb items={crumbs} />
@@ -156,7 +165,13 @@ export default async function GuidePage() {
 
       <p className="text-center text-[11px] leading-relaxed text-muted">
         本页为信息查询与比价指南，不提供交易功能；价格与使用规则以停车场官方页面为准。
+        {updated ? ` 数据更新于 ${updated}。` : ""}
       </p>
+      <div className="text-center text-[11px]">
+        <Link href="/about" className="text-brand hover:underline">
+          关于泊月与数据来源
+        </Link>
+      </div>
     </article>
   );
 }
