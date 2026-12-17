@@ -40,6 +40,12 @@ export const LANDING_CACHE_LIFE = { stale: 60, revalidate: 300, expire: 86400 } 
 /** 落地页车场列表条数：100+ 条把 HTML 撑到 326KB，40 条足够覆盖「最划算」的长尾 */
 export const LANDING_PAGE_SIZE = 40;
 
+/**
+ * 区县页进索引的最低车场数：只有 1~2 个车场的区县页内容太薄，
+ * 统一 noindex,follow 并从 sitemap 移除，把抓取预算留给城市页和车场页。
+ */
+export const INDEX_MIN_DISTRICT_PARKS = 2;
+
 export function parkPath(code: string): string {
   return `/park/${encodeURIComponent(code)}`;
 }

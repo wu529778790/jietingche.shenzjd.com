@@ -1,5 +1,12 @@
 import { getLatestUpdatedAt, listAreaRoutes, listCityStats, listParkRoutes } from "@/lib/seoRepo";
-import { SITE_URL, absoluteUrl, cityPath, districtPath, parkPath } from "@/lib/seo";
+import {
+  INDEX_MIN_DISTRICT_PARKS,
+  SITE_URL,
+  absoluteUrl,
+  cityPath,
+  districtPath,
+  parkPath,
+} from "@/lib/seo";
 
 /**
  * 全站 sitemap（运行时生成，构建期不需要数据库）。
@@ -78,11 +85,13 @@ export async function GET() {
         changefreq: "weekly" as const,
         priority: "0.9",
       })),
-      ...areas.map((area) => ({
-        loc: absoluteUrl(districtPath(area.city, area.district)),
-        changefreq: "weekly" as const,
-        priority: "0.7",
-      })),
+      ...areas
+        .filter((area) => area.parkCount > INDEX_MIN_DISTRICT_PARKS)
+        .map((area) => ({
+          loc: absoluteUrl(districtPath(area.city, area.district)),
+          changefreq: "weekly" as const,
+          priority: "0.7",
+        })),
       ...parks.map((park) => ({
         loc: absoluteUrl(parkPath(park.code)),
         lastmod: isoDate(park.updatedAt),

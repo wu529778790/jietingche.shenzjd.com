@@ -466,28 +466,33 @@ export async function listTopDistricts(
   }));
 }
 
-/** 所有可索引的城市 + 区（sitemap、内链用） */
-export async function listAreaRoutes(): Promise<{ city: string; district: string }[]> {
+/** 所有可索引的城市 + 区（sitemap、内链用），附带在售套餐车场数供索引策略筛选 */
+export async function listAreaRoutes(): Promise<
+  { city: string; district: string; parkCount: number }[]
+> {
   await ensureSchema();
   const res = await db.execute({
-    sql: `SELECT city, district FROM car_parks
-          WHERE city <> '' AND district <> ''
-          GROUP BY city, district
-          ORDER BY city ASC, district ASC`,
+    sql: `SELECT c.city AS city, c.district AS district, COUNT(DISTINCT c.id) AS park_count
+          FROM car_parks c JOIN packages k ON k.park_id = c.id
+          WHERE c.city <> '' AND c.district <> '' AND ${ACTIVE_PACKAGE}
+          GROUP BY c.city, c.district
+          ORDER BY c.city ASC, c.district ASC`,
   });
   // 归一后去重：「上海市嘉定区」和「嘉定区」只留一条，否则 sitemap 里同一区两个 URL
-  const seen = new Set<string>();
-  const routes: { city: string; district: string }[] = [];
+  const merged = new Map<string, { city: string; district: string; parkCount: number }>();
   for (const row of res.rows) {
     const city = str(row.city);
     const district = normalizeDistrict(city, str(row.district));
     if (!city || !district) continue;
     const key = `${city}|${district}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    routes.push({ city, district });
+    const existing = merged.get(key);
+    if (existing) {
+      existing.parkCount += num(row.park_count);
+    } else {
+      merged.set(key, { city, district, parkCount: num(row.park_count) });
+    }
   }
-  return routes;
+  return [...merged.values()];
 }
 
 /** 可索引的车场路由（只收有在售套餐的车场，避免空页面进 sitemap） */

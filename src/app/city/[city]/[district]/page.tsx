@@ -15,6 +15,7 @@ import {
   dateText,
   districtPath,
   faqJsonLd,
+  INDEX_MIN_DISTRICT_PARKS,
   LANDING_CACHE_LIFE,
   LANDING_PAGE_SIZE,
   monthlyText,
@@ -62,6 +63,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title,
     description,
     alternates: { canonical: districtPath(data.city, data.district) },
+    ...(data.parkCount <= INDEX_MIN_DISTRICT_PARKS
+      ? { robots: { index: false, follow: true } }
+      : {}),
     openGraph: {
       type: "website",
       title: `${title}｜${SITE_NAME}`,
